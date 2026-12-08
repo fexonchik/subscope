@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-not-a-secret-key-for-tests-only
+      DEBUG: "False"
+      ALLOWED_HOSTS: "127.0.0.1,localhost"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: flake8 .
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test -v 2
