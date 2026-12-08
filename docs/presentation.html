@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SubScope — Защита проекта</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ===========================================
+       THEME TOKENS (SubScope Editorial Fintech)
+       =========================================== */
+    :root {
+      --stage-bg: #0b101d;
+      --slide-bg: #f5f6fa;
+      --navy: #141c2f;
+      --navy-soft: #1d2842;
+      --ink: #141c2f;
+      --muted: #5a657d;
+      --line: #d9dfec;
+      --card: #ffffff;
+      --cobalt: #2563eb;
+      --emerald: #059669;
+      --amber: #d97706;
+      --crimson: #dc2626;
+      --font-display: 'Unbounded', sans-serif;
+      --font-body: 'Golos Text', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ===========================================
+       FIXED 16:9 STAGE: MANDATORY BASE STYLES
+       =========================================== */
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+      font-family: var(--font-body);
+      color: var(--ink);
+    }
+
+    .deck-viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+    }
+
+    .deck-stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      transform-origin: 0 0;
+      background: var(--slide-bg, #fff);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      display: block;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      background: var(--slide-bg, #fff);
+      padding: 76px 96px 88px;
+      transition: opacity 0.35s var(--ease);
+    }
+
+    .slide.active,
+    .slide.visible {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 1;
+    }
+
+    img, video, canvas, svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .deck-controls {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(20, 28, 47, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 18px;
+      border-radius: 999px;
+      color: #e5e9f4;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .deck-controls button {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+      transition: background 0.2s;
+    }
+
+    .deck-controls button:hover { background: rgba(255, 255, 255, 0.16); }
+
+    @media print {
+      html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+      .deck-viewport { position: static; overflow: visible; background: #fff; }
+      .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+      .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+      }
+      .slide:last-child { break-after: auto; page-break-after: auto; }
+      .deck-controls { display: none !important; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+      }
+    }
+
+    /* ===========================================
+       ANIMATIONS
+       =========================================== */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.55s var(--ease), transform 0.55s var(--ease);
+    }
+
+    .slide.visible .reveal {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .reveal.d1 { transition-delay: 0.06s; }
+    .reveal.d2 { transition-delay: 0.14s; }
+    .reveal.d3 { transition-delay: 0.22s; }
+    .reveal.d4 { transition-delay: 0.30s; }
+
+    /* ===========================================
+       SHARED SLIDE CHROME & LAYOUTS
+       =========================================== */
+    .slide-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+      margin-bottom: 44px;
+    }
+
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cobalt);
+      font-weight: 600;
+    }
+
+    .slide-num {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--muted);
+    }
+
+    h1, h2 {
+      font-family: var(--font-display);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    h2.title {
+      font-size: 52px;
+      margin-bottom: 14px;
+      color: var(--ink);
+    }
+
+    .lead {
+      font-size: 27px;
+      line-height: 1.45;
+      color: var(--muted);
+      max-width: 1320px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 36px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 30px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 18px;
+      padding: 34px 36px;
+    }
+
+    .card-dark {
+      background: var(--navy);
+      color: #f8fafc;
+      border-color: #273452;
+    }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+
+    .tag-blue { background: #dbeafe; color: #1d4ed8; }
+    .tag-green { background: #d1fae5; color: #047857; }
+    .tag-amber { background: #fef3c7; color: #b45309; }
+    .tag-red { background: #fee2e2; color: #b91c1c; }
+
+    .mono { font-family: var(--font-mono); }
+
+    /* ===========================================
+       SLIDE 1: HERO / COVER (DARK NAVY)
+       =========================================== */
+    .slide-cover {
+      background:
+        radial-gradient(900px 600px at 88% 18%, rgba(37, 99, 235, 0.28), transparent 65%),
+        radial-gradient(700px 500px at 14% 88%, rgba(16, 185, 129, 0.16), transparent 65%),
+        var(--navy);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 80px 104px 128px;
+    }
+
+    .cover-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 20px;
+      color: #9fb0d1;
+    }
+
+    .cover-badge {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 8px 18px;
+      border-radius: 999px;
+      color: #fbbf24;
+    }
+
+    .cover-title {
+      font-size: 112px;
+      font-weight: 800;
+      margin-bottom: 24px;
+      letter-spacing: -0.03em;
+    }
+
+    .cover-sub {
+      font-size: 36px;
+      line-height: 1.4;
+      color: #cbd5e1;
+      max-width: 1280px;
+      font-weight: 400;
+    }
+
+    .cover-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: 36px;
+    }
+
+    .cover-metric-val {
+      font-family: var(--font-display);
+      font-size: 42px;
+      color: #fbbf24;
+      margin-bottom: 6px;
+    }
+
+    .cover-metric-lbl {
+      font-size: 21px;
+      color: #9fb0d1;
+    }
+
+    /* ===========================================
+       SLIDE 2: PROBLEM & SOLUTION
+       =========================================== */
+    .big-num {
+      font-family: var(--font-display);
+      font-size: 54px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .card h3 {
+      font-family: var(--font-display);
+      font-size: 26px;
+      margin-bottom: 12px;
+    }
+
+    .card p, .card li {
+      font-size: 23px;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+
+    .card-dark p, .card-dark li { color: #cbd5e1; }
+
+    /* ===========================================
+       SLIDE 3: DATA PIPELINE
+       =========================================== */
+    .pipeline {
+      display: grid;
+      grid-template-columns: 1fr 48px 1fr 48px 1fr 48px 1fr;
+      align-items: stretch;
+      margin-top: 52px;
+    }
+
+    .pipe-arrow {
+      display: grid;
+      place-items: center;
+      font-size: 36px;
+      color: var(--cobalt);
+      font-weight: 700;
+    }
+
+    .pipe-step {
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 18px;
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .pipe-step.highlight {
+      border-color: var(--cobalt);
+      background: #eff6ff;
+    }
+
+    .pipe-idx {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--cobalt);
+      margin-bottom: 14px;
+      font-weight: 600;
+    }
+
+    .pipe-title {
+      font-family: var(--font-display);
+      font-size: 27px;
+      margin-bottom: 14px;
+    }
+
+    .pipe-desc {
+      font-size: 21px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* ===========================================
+       SLIDE 4: ARCHITECTURE LAYERS
+       =========================================== */
+    .layer-row {
+      display: grid;
+      grid-template-columns: 320px 1fr 440px;
+      align-items: center;
+      gap: 28px;
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 24px 32px;
+      margin-bottom: 18px;
+    }
+
+    .layer-file {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--cobalt);
+    }
+
+    .layer-role { font-size: 23px; color: var(--ink); }
+    .layer-rule { font-family: var(--font-mono); font-size: 18px; color: var(--emerald); text-align: right; }
+
+    /* ===========================================
+       SLIDE 5: ER MODELS
+       =========================================== */
+    .model-card {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-top: 5px solid var(--cobalt);
+      border-radius: 14px;
+      padding: 24px 26px;
+    }
+
+    .model-card h3 {
+      font-family: var(--font-mono);
+      font-size: 25px;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+
+    .model-card ul {
+      list-style: none;
+      font-size: 20px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .model-card li b { color: var(--ink); font-family: var(--font-mono); font-size: 18px; }
+
+    /* ===========================================
+       SLIDE 6: CBR API & FALLBACK
+       =========================================== */
+    .flow-box {
+      border-radius: 14px;
+      padding: 26px 30px;
+      border: 1.5px solid var(--line);
+      background: var(--card);
+      margin-bottom: 20px;
+    }
+
+    .flow-box h3 { font-size: 24px; font-family: var(--font-display); margin-bottom: 8px; }
+
+    /* ===========================================
+       SLIDE 7: OPTIMIZER FORMULA
+       =========================================== */
+    .formula-banner {
+      background: var(--navy);
+      color: #fff;
+      border-radius: 18px;
+      padding: 36px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 34px;
+    }
+
+    .formula-eq {
+      font-family: var(--font-mono);
+      font-size: 38px;
+      color: #fbbf24;
+      font-weight: 600;
+    }
+
+    .step-list { list-style: none; counter-reset: s; }
+    .step-list li {
+      counter-increment: s;
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      font-size: 23px;
+      line-height: 1.45;
+      margin-bottom: 22px;
+      color: var(--ink);
+    }
+    .step-list li::before {
+      content: counter(s);
+      flex: 0 0 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--cobalt);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+
+    /* ===========================================
+       SLIDE 8: LIVE RESULTS (REAL NUMBERS)
+       =========================================== */
+    .bar-track {
+      height: 36px;
+      background: #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 10px 0 22px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding-left: 16px;
+      color: #fff;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 19px;
+    }
+
+    /* ===========================================
+       SLIDE 9: SUMMARY / CLOSING
+       =========================================== */
+    .check-pill {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 22px 28px;
+      margin-bottom: 16px;
+      font-size: 23px;
+    }
+
+    .check-ok {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--emerald);
+      font-size: 21px;
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <main class="deck-stage" id="deckStage">
+
+      <!-- SLIDE 1: COVER -->
+      <section class="slide slide-cover active">
+        <div class="cover-top reveal d1">
+          <span>УРФУ · РТФ · Технологии программирования на Python</span>
+          <span class="cover-badge">Django 5.2 · API ЦБ РФ · Chart.js</span>
+        </div>
+        <div>
+          <h1 class="cover-title reveal d2">SubScope</h1>
+          <p class="cover-sub reveal d3">
+            Сервис анализа и оптимизации регулярных подписок с пересчётом мультивалютных трат по курсу ЦБ РФ и расчётом плана экономии под заданный бюджет
+          </p>
+        </div>
+        <div class="cover-metrics reveal d4">
+          <div>
+            <div class="cover-metric-val">5 моделей</div>
+            <div class="cover-metric-lbl">FK, M2M и ограничения БД</div>
+          </div>
+          <div>
+            <div class="cover-metric-val">API ЦБ РФ</div>
+            <div class="cover-metric-lbl">XML_daily + fallback на БД</div>
+          </div>
+          <div>
+            <div class="cover-metric-val">18 тестов</div>
+            <div class="cover-metric-lbl">сервисы, формы, вьюхи</div>
+          </div>
+          <div>
+            <div class="cover-metric-val">github.com/fexonchik</div>
+            <div class="cover-metric-lbl">репозиторий subscope</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: PROBLEM -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">01 · Проблема и цель</span>
+          <span class="slide-num">02 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Почему траты на подписки сложно контролировать</h2>
+        <p class="lead reveal d2">Обычный список или таблица не отвечают на главный вопрос: что именно отключить, чтобы уложиться в бюджет с минимальным дискомфортом.</p>
+        <div class="grid-3 reveal d3" style="margin-top: 44px;">
+          <div class="card">
+            <div class="big-num" style="color: var(--cobalt);">4+ валюты</div>
+            <h3>Разные валюты</h3>
+            <p>Часть сервисов в рублях, часть — в USD, EUR, CNY или KZT. Без актуального курса ЦБ РФ реальная сумма в месяц не видна.</p>
+          </div>
+          <div class="card">
+            <div class="big-num" style="color: var(--amber);">×52/12, ÷12</div>
+            <h3>Разные периоды</h3>
+            <p>Списания бывают раз в неделю, месяц, квартал или год. Чтобы сравнивать сервисы честно, нужен единый месячный эквивалент.</p>
+          </div>
+          <div class="card card-dark">
+            <div class="big-num" style="color: #34d399;">План экономии</div>
+            <h3>Решение SubScope</h3>
+            <p>Сервис нормализует все подписки в целевую валюту и подбирает оптимальные отключения или переходы на дешёвый тариф.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: DATA PIPELINE -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">02 · Основной сценарий</span>
+          <span class="slide-num">03 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Цепочка движения данных</h2>
+        <p class="lead reveal d2">Изменение любого параметра формы (лимит, валюта, горизонт, категории) запускает полный пересчёт отчёта, рекомендаций и графиков.</p>
+        <div class="pipeline reveal d3">
+          <div class="pipe-step">
+            <div>
+              <div class="pipe-idx">ШАГ 01 · ВВОД И API</div>
+              <div class="pipe-title">ЦБ РФ + Форма</div>
+              <div class="pipe-desc">Подписки пользователя, лимит бюджета, валюта отчёта, горизонт (месяц/год) и актуальные курсы из XML ЦБ РФ.</div>
+            </div>
+            <span class="tag tag-blue">forms.py + cbr_client.py</span>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step">
+            <div>
+              <div class="pipe-idx">ШАГ 02 · ХРАНЕНИЕ</div>
+              <div class="pipe-title">5 моделей БД</div>
+              <div class="pipe-desc">Category, CurrencyRate, Subscription, BudgetReport и Recommendation с проверками на уровне SQL.</div>
+            </div>
+            <span class="tag tag-green">models.py</span>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step highlight">
+            <div>
+              <div class="pipe-idx">ШАГ 03 · РАСЧЁТ</div>
+              <div class="pipe-title">Анализ и оптимизация</div>
+              <div class="pipe-desc">ORM-агрегации по категориям, конвертация валют и жадный подбор действий под бюджет.</div>
+            </div>
+            <span class="tag tag-amber">services/optimizer.py</span>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step">
+            <div>
+              <div class="pipe-idx">ШАГ 04 · ВЫВОД</div>
+              <div class="pipe-title">Отчёт + Chart.js</div>
+              <div class="pipe-desc">Метрики «до/после», список рекомендаций с причиной и два интерактивных графика.</div>
+            </div>
+            <span class="tag tag-blue">report_detail.html</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: ARCHITECTURE -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">03 · Архитектура</span>
+          <span class="slide-num">04 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Чёткое разделение ответственности</h2>
+        <p class="lead reveal d2" style="margin-bottom: 36px;">Бизнес-логика изолирована в пакете <span class="mono">services/</span> и тестируется независимо от HTTP-слоя и шаблонов.</p>
+        <div class="reveal d3">
+          <div class="layer-row">
+            <div class="layer-file">models.py</div>
+            <div class="layer-role">Структура данных, связи FK / M2M, валидаторы и SQL-ограничения целостности</div>
+            <div class="layer-rule">UniqueConstraint · CheckConstraint</div>
+          </div>
+          <div class="layer-row">
+            <div class="layer-file">forms.py</div>
+            <div class="layer-role">Django Forms / ModelForms, серверная валидация <span class="mono">clean_*</span>, запрет пересечения категорий</div>
+            <div class="layer-rule">ноль сырого request.POST</div>
+          </div>
+          <div class="layer-row" style="border-color: var(--cobalt); background: #eff6ff;">
+            <div class="layer-file">services/</div>
+            <div class="layer-role"><span class="mono">CbrClient</span>, <span class="mono">CurrencyConverter</span>, <span class="mono">SubscriptionAnalyzer</span>, <span class="mono">BudgetOptimizer</span>, <span class="mono">ReportBuilder</span></div>
+            <div class="layer-rule">вся прикладная логика и ООП</div>
+          </div>
+          <div class="layer-row">
+            <div class="layer-file">views.py</div>
+            <div class="layer-role">Тонкие CBV-контроллеры: проверка авторизации, валидация формы, вызов <span class="mono">ReportBuilder</span></div>
+            <div class="layer-rule">PRG-паттерн · изоляция по owner</div>
+          </div>
+          <div class="layer-row">
+            <div class="layer-file">templates/</div>
+            <div class="layer-role">Наследование от <span class="mono">base.html</span>, Bootstrap 5, передача данных графика через <span class="mono">json_script</span></div>
+            <div class="layer-rule">0 вычислений · защита от XSS</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: DATABASE MODELS -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">04 · База данных и ORM</span>
+          <span class="slide-num">05 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Пять связанных моделей в основном сценарии</h2>
+        <div class="grid-3 reveal d2" style="margin-top: 32px;">
+          <div class="model-card">
+            <h3>Category</h3>
+            <ul>
+              <li><b>name, slug</b> — уникальные</li>
+              <li><b>color</b> — HEX-цвет для Chart.js</li>
+              <li>Связь: 1 → N к <span class="mono">Subscription</span> (<span class="mono">PROTECT</span>)</li>
+            </ul>
+          </div>
+          <div class="model-card" style="border-top-color: var(--emerald);">
+            <h3>CurrencyRate</h3>
+            <ul>
+              <li><b>char_code, nominal, value, rate_date</b></li>
+              <li>Ограничение: <span class="mono">UniqueConstraint(char_code, rate_date)</span></li>
+              <li>Обновляется через <span class="mono">update_or_create</span></li>
+            </ul>
+          </div>
+          <div class="model-card" style="border-top-color: var(--amber);">
+            <h3>Subscription</h3>
+            <ul>
+              <li><b>owner</b> → User (<span class="mono">CASCADE</span>)</li>
+              <li><b>category</b> → Category (<span class="mono">PROTECT</span>)</li>
+              <li><b>price, currency, billing_period, importance (1–5)</b></li>
+              <li><b>alternative_name/price</b> (<span class="mono">alt &lt; price</span>)</li>
+            </ul>
+          </div>
+        </div>
+        <div class="grid-2 reveal d3" style="margin-top: 28px;">
+          <div class="model-card" style="border-top-color: #6f42c1;">
+            <h3>BudgetReport</h3>
+            <ul>
+              <li><b>owner</b> → User (<span class="mono">CASCADE</span>), <b>monthly_limit ≥ 0</b>, <b>target_currency</b>, <b>horizon</b></li>
+              <li><b>excluded_categories</b>, <b>priority_categories</b> — <span class="mono">ManyToManyField(Category)</span></li>
+              <li><b>total_before, total_after, savings, overspend, rates_source, category_breakdown (JSON)</b></li>
+            </ul>
+          </div>
+          <div class="model-card" style="border-top-color: var(--crimson);">
+            <h3>Recommendation</h3>
+            <ul>
+              <li><b>report</b> → BudgetReport (<span class="mono">CASCADE</span>)</li>
+              <li><b>subscription</b> → Subscription (<span class="mono">CASCADE</span>)</li>
+              <li><b>action</b> (<span class="mono">cancel</span> / <span class="mono">replace</span>), <b>monthly_saving, lost_value, reason</b></li>
+              <li>Ограничение: <span class="mono">UniqueConstraint(report, subscription)</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: CBR API & FALLBACK -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">05 · Внешний API</span>
+          <span class="slide-num">06 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Интеграция с API ЦБ РФ и защита от сбоев</h2>
+        <div class="grid-2 reveal d2" style="margin-top: 38px;">
+          <div>
+            <div class="flow-box">
+              <span class="tag tag-blue" style="margin-bottom: 12px;">1. Запрос и парсинг</span>
+              <h3>CbrClient.fetch()</h3>
+              <p>GET-запрос к <span class="mono">cbr.ru/scripts/XML_daily.asp</span> с таймаутом из <span class="mono">.env</span> (<span class="mono">CBR_TIMEOUT=5</span>). Разбор XML (<span class="mono">windows-1251</span>), проверка тега <span class="mono">ValCurs</span>, даты, <span class="mono">Nominal ≥ 1</span> и <span class="mono">Value &gt; 0</span>.</p>
+            </div>
+            <div class="flow-box">
+              <span class="tag tag-green" style="margin-bottom: 12px;">2. Сохранение без дубликатов</span>
+              <h3>RateRepository.save()</h3>
+              <p>Внутри <span class="mono">transaction.atomic</span> вызывает <span class="mono">update_or_create(char_code, rate_date)</span>. Повторный запуск обновляет курсы, а не плодит строки.</p>
+            </div>
+          </div>
+          <div class="card card-dark" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <span class="tag tag-amber" style="margin-bottom: 16px;">3. Fallback при отказе API</span>
+              <h3 style="font-size: 32px; margin-bottom: 18px;">Сайт не падает с ошибкой 500</h3>
+              <p style="margin-bottom: 22px;">При <span class="mono">Timeout</span>, <span class="mono">ConnectionError</span>, HTTP 5xx или битом XML <span class="mono">RateService</span> берёт последний курс по каждой валюте через SQL-подзапрос (<span class="mono">Subquery</span>) и показывает предупреждение.</p>
+            </div>
+            <div style="background: rgba(255,255,255,0.07); padding: 22px 24px; border-radius: 12px; font-family: var(--font-mono); font-size: 19px; color: #fde68a;">
+              rates_source = "fallback"<br>
+              "Использованы сохранённые курсы на DD.MM.YYYY"
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: ALGORITHM -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">06 · Прикладной алгоритм</span>
+          <span class="slide-num">07 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Как работает BudgetOptimizer</h2>
+        <div class="formula-banner reveal d2">
+          <div>
+            <div style="font-size: 20px; color: #9fb0d1; margin-bottom: 6px;">Критерий жадного выбора шага</div>
+            <div style="font-size: 23px; color: #e2e8f0;">Максимум сэкономленных средств на единицу потерянной ценности</div>
+          </div>
+          <div class="formula-eq">efficiency = Δsaving / Δlost_value</div>
+        </div>
+        <div class="grid-2 reveal d3">
+          <ol class="step-list">
+            <li><div><b>Нормализация в ORM:</b> <span class="mono">Case/When</span> приводит цены к месяцу, <span class="mono">values().annotate(Sum, Count)</span> считает категории, <span class="mono">CurrencyConverter</span> переводит через рубль.</div></li>
+            <li><div><b>Варианты действий:</b> для каждой неприоритетной подписки — <span class="mono">replace</span> (потеря ценности = <span class="mono">0.3 × importance</span>) и <span class="mono">cancel</span> (потеря = <span class="mono">1.0 × importance</span>).</div></li>
+          </ol>
+          <ol class="step-list" style="counter-reset: s 2;">
+            <li><div><b>Жадный набор:</b> пока перерасход не закрыт, выбираем действие с наибольшим <span class="mono">efficiency</span> (можно доулучшить <span class="mono">replace → cancel</span>).</div></li>
+            <li><div><b>Проход-очистка (<span class="mono">_prune</span>):</b> отбрасываем лишние действия или откатываем <span class="mono">cancel → replace</span>, если лимит соблюдается и без них.</div></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: LIVE RESULTS -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">07 · Демонстрация расчёта</span>
+          <span class="slide-num">08 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Один набор из 15 подписок — разные решения под бюджет</h2>
+        <p class="lead reveal d2">Реальные цифры, полученные при прогоне сервиса на базе <span class="mono">seed_data</span> (курсы ЦБ РФ на 09.12.2026):</p>
+        <div class="grid-2 reveal d3" style="margin-top: 38px;">
+          <div class="card">
+            <span class="tag tag-blue" style="margin-bottom: 14px;">Сценарий А · Лимит 5 000 ₽ / мес</span>
+            <h3>Горизонт: месяц · Валюта: RUB</h3>
+            <div style="margin-top: 22px; font-size: 21px; color: var(--muted);">Сейчас</div>
+            <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--crimson);">23 034,57 ₽</div></div>
+            <div style="font-size: 21px; color: var(--muted);">После оптимизации (8 рекомендаций)</div>
+            <div class="bar-track"><div class="bar-fill" style="width: 20.2%; background: var(--emerald); min-width: 190px;">4 647,84 ₽</div></div>
+            <p><b style="color: var(--emerald);">Экономия 18 386,73 ₽ (79,8%)</b> — лимит 5 000 ₽ соблюдён.</p>
+          </div>
+          <div class="card">
+            <span class="tag tag-amber" style="margin-bottom: 14px;">Сценарий Б · Лимит 100 $ / мес</span>
+            <h3>Горизонт: год · Валюта: USD</h3>
+            <div style="margin-top: 22px; font-size: 21px; color: var(--muted);">Сейчас в год</div>
+            <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--crimson);">3 298,44 $</div></div>
+            <div style="font-size: 21px; color: var(--muted);">После оптимизации (7 рекомендаций)</div>
+            <div class="bar-track"><div class="bar-fill" style="width: 34.7%; background: var(--emerald); min-width: 190px;">1 145,40 $</div></div>
+            <p><b style="color: var(--emerald);">Экономия 2 153,04 $ (65,3%)</b> — Netflix и Xbox переведены на дешёвые тарифы.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 9: QUALITY & SUMMARY -->
+      <section class="slide">
+        <div class="slide-head">
+          <span class="kicker">08 · Итоги и контроль качества</span>
+          <span class="slide-num">09 / 09</span>
+        </div>
+        <h2 class="title reveal d1">Готовность к проверке и защите</h2>
+        <div class="grid-2 reveal d2" style="margin-top: 34px;">
+          <div>
+            <div class="check-pill"><span>Модульные и интеграционные тесты</span><span class="check-ok">18 / 18 OK</span></div>
+            <div class="check-pill"><span>Линтер кода (<span class="mono">flake8 .</span>)</span><span class="check-ok">0 ошибок</span></div>
+            <div class="check-pill"><span>Миграции (<span class="mono">makemigrations --check</span>)</span><span class="check-ok">синхронизированы</span></div>
+            <div class="check-pill"><span>Безопасность (CSRF, ORM, <span class="mono">.env</span>, <span class="mono">DEBUG=False</span>)</span><span class="check-ok">проверено</span></div>
+            <div class="check-pill"><span>CI/CD (<span class="mono">.github/workflows/ci.yml</span>)</span><span class="check-ok">настроен</span></div>
+          </div>
+          <div class="card card-dark" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <h3 style="font-size: 30px; margin-bottom: 18px;">Артефакты проекта</h3>
+              <ul style="list-style: none;">
+                <li style="margin-bottom: 14px;">• GitHub: <span class="mono" style="color: #fbbf24;">github.com/fexonchik/subscope</span></li>
+                <li style="margin-bottom: 14px;">• Документация: <span class="mono">TZ.md</span> + <span class="mono">README.md</span></li>
+                <li style="margin-bottom: 14px;">• Демо-наполнение: <span class="mono">manage.py seed_data</span></li>
+                <li>• Обновление курсов: <span class="mono">manage.py update_rates</span></li>
+              </ul>
+            </div>
+            <div style="font-family: var(--font-display); font-size: 28px; color: #34d399;">
+              Спасибо за внимание! Готов к вопросам и правкам в коде.
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div class="deck-controls" aria-label="Навигация по слайдам">
+    <button type="button" id="prevBtn" aria-label="Предыдущий слайд">←</button>
+    <span id="slideCounter">01 / 09</span>
+    <button type="button" id="nextBtn" aria-label="Следующий слайд">→</button>
+  </div>
+
+  <script>
+    /* ===========================================
+       SLIDE PRESENTATION CONTROLLER
+       =========================================== */
+    class SlidePresentation {
+      constructor() {
+        this.slides = Array.from(document.querySelectorAll('.slide'));
+        this.stage = document.getElementById('deckStage');
+        this.counter = document.getElementById('slideCounter');
+        this.current = 0;
+        this.wheelLock = false;
+        this.touchStartX = null;
+
+        this.setupScale();
+        this.setupControls();
+        this.show(0);
+      }
+
+      setupScale() {
+        const update = () => {
+          const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+          const x = (window.innerWidth - 1920 * factor) / 2;
+          const y = (window.innerHeight - 1080 * factor) / 2;
+          this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+        };
+        update();
+        window.addEventListener('resize', update);
+      }
+
+      setupControls() {
+        document.getElementById('prevBtn').addEventListener('click', () => this.step(-1));
+        document.getElementById('nextBtn').addEventListener('click', () => this.step(1));
+
+        window.addEventListener('keydown', (e) => {
+          if (['ArrowRight', 'ArrowDown', 'Space', 'PageDown'].includes(e.code)) {
+            e.preventDefault();
+            this.step(1);
+          } else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.code)) {
+            e.preventDefault();
+            this.step(-1);
+          } else if (e.code === 'Home') {
+            this.show(0);
+          } else if (e.code === 'End') {
+            this.show(this.slides.length - 1);
+          }
+        });
+
+        window.addEventListener('wheel', (e) => {
+          if (this.wheelLock || Math.abs(e.deltaY) < 20) return;
+          this.wheelLock = true;
+          this.step(e.deltaY > 0 ? 1 : -1);
+          setTimeout(() => { this.wheelLock = false; }, 350);
+        }, { passive: true });
+
+        window.addEventListener('touchstart', (e) => {
+          this.touchStartX = e.changedTouches[0].clientX;
+        }, { passive: true });
+
+        window.addEventListener('touchend', (e) => {
+          if (this.touchStartX === null) return;
+          const dx = e.changedTouches[0].clientX - this.touchStartX;
+          this.touchStartX = null;
+          if (Math.abs(dx) > 50) this.step(dx < 0 ? 1 : -1);
+        }, { passive: true });
+      }
+
+      step(delta) {
+        this.show(this.current + delta);
+      }
+
+      show(index) {
+        this.current = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((slide, i) => {
+          const active = i === this.current;
+          slide.classList.toggle('active', active);
+          slide.classList.toggle('visible', active);
+        });
+        const pad = (n) => String(n).padStart(2, '0');
+        this.counter.textContent = `${pad(this.current + 1)} / ${pad(this.slides.length)}`;
+      }
+    }
+
+    new SlidePresentation();
+  </script>
+</body>
+</html>
