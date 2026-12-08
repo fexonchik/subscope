@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Главная{% endblock %}
+{% block content %}
+<section class="hero rounded-4 p-4 p-md-5 mb-4 text-white shadow">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-7">
+      <h1 class="display-6 fw-bold">Сколько на самом деле стоят ваши подписки?</h1>
+      <p class="lead mb-4">
+        SubScope приводит подписки в рублях, долларах, евро и юанях к одной валюте по официальному
+        курсу ЦБ РФ и подсказывает, что отключить или заменить, чтобы уложиться в бюджет.
+      </p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-warning btn-lg" href="{% url 'subscriptions:register' %}">Начать бесплатно</a>
+        <a class="btn btn-outline-light btn-lg" href="{% url 'login' %}">Войти</a>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <ol class="list-group list-group-numbered shadow-sm">
+        <li class="list-group-item">Добавьте подписки: цена, валюта, период, важность</li>
+        <li class="list-group-item">Укажите лимит бюджета, валюту и горизонт отчёта</li>
+        <li class="list-group-item">Получите план экономии и графики «до / после»</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+      <h2 class="h5"><i class="bi bi-currency-exchange text-primary"></i> Курсы ЦБ РФ</h2>
+      <p class="mb-0 text-muted">Ежедневная загрузка официальных курсов. Если API недоступен — используются последние сохранённые.</p>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+      <h2 class="h5"><i class="bi bi-cpu text-success"></i> Оптимизация</h2>
+      <p class="mb-0 text-muted">Алгоритм выбирает отключения и переходы на дешёвые тарифы с наименьшей потерей ценности.</p>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+      <h2 class="h5"><i class="bi bi-bar-chart-line text-danger"></i> Наглядные отчёты</h2>
+      <p class="mb-0 text-muted">Структура трат по категориям и сравнение «сейчас vs после оптимизации» за месяц или год.</p>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Изменить подписку{% else %}Новая подписка{% endif %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">{% if object %}Изменить «{{ object.name }}»{% else %}Новая подписка{% endif %}</h1>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "includes/form_fields.html" %}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить</button>
+            <a href="{% url 'subscriptions:subscription_list' %}" class="btn btn-outline-secondary">Отмена</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

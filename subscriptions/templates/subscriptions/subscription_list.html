@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Мои подписки{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Мои подписки</h1>
+  <a href="{% url 'subscriptions:subscription_add' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Добавить</a>
+</div>
+
+<form method="get" class="card border-0 shadow-sm mb-3">
+  <div class="card-body row g-2 align-items-end">
+    <div class="col-12 col-md-3">
+      <label class="form-label small" for="{{ filter_form.q.id_for_label }}">{{ filter_form.q.label }}</label>
+      {{ filter_form.q }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="{{ filter_form.category.id_for_label }}">{{ filter_form.category.label }}</label>
+      {{ filter_form.category }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="{{ filter_form.currency.id_for_label }}">{{ filter_form.currency.label }}</label>
+      {{ filter_form.currency }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="{{ filter_form.ordering.id_for_label }}">{{ filter_form.ordering.label }}</label>
+      {{ filter_form.ordering }}
+    </div>
+    <div class="col-6 col-md-1">
+      <div class="form-check mb-2">
+        {{ filter_form.only_active }}
+        <label class="form-check-label small" for="{{ filter_form.only_active.id_for_label }}">Активные</label>
+      </div>
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button class="btn btn-outline-primary flex-fill" type="submit"><i class="bi bi-funnel"></i> Найти</button>
+      <a class="btn btn-outline-secondary" href="{% url 'subscriptions:subscription_list' %}" aria-label="Сбросить фильтр"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Сервис</th><th>Категория</th><th class="text-end">Цена</th><th>Период</th>
+          <th class="text-center">Важность</th><th>Альтернатива</th><th>Статус</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for subscription in subscriptions %}
+          <tr class="{% if not subscription.is_active %}text-muted{% endif %}">
+            <td class="fw-semibold">{{ subscription.name }}</td>
+            <td><span class="category-dot" style="background-color: {{ subscription.category.color }}"></span>{{ subscription.category.name }}</td>
+            <td class="text-end text-nowrap">{{ subscription.price|floatformat:2 }} {{ subscription.currency }}</td>
+            <td>{{ subscription.get_billing_period_display }}</td>
+            <td class="text-center"><span class="badge rounded-pill importance-{{ subscription.importance }}">{{ subscription.importance }}/5</span></td>
+            <td class="small">
+              {% if subscription.has_alternative %}{{ subscription.alternative_name }} — {{ subscription.alternative_price|floatformat:2 }} {{ subscription.currency }}{% else %}—{% endif %}
+            </td>
+            <td>{% if subscription.is_active %}<span class="badge text-bg-success">активна</span>{% else %}<span class="badge text-bg-secondary">пауза</span>{% endif %}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'subscriptions:subscription_edit' subscription.pk %}" aria-label="Изменить {{ subscription.name }}"><i class="bi bi-pencil"></i></a>
+              <a class="btn btn-sm btn-outline-danger" href="{% url 'subscriptions:subscription_delete' subscription.pk %}" aria-label="Удалить {{ subscription.name }}"><i class="bi bi-trash"></i></a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-center text-muted py-4">Подписок не найдено.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

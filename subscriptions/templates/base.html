@@ -1,0 +1,72 @@
+{% load static %}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SubScope{% endblock %} · SubScope</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'subscriptions/css/style.css' %}" rel="stylesheet">
+</head>
+<body class="d-flex flex-column min-vh-100 bg-body-tertiary">
+<a class="visually-hidden-focusable" href="#main">Перейти к содержимому</a>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-semibold" href="{% url 'subscriptions:home' %}">
+      <i class="bi bi-pie-chart-fill text-warning"></i> SubScope
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+            aria-controls="mainNav" aria-expanded="false" aria-label="Меню">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      {% with url_name=request.resolver_match.url_name %}
+      <ul class="navbar-nav me-auto">
+        {% if user.is_authenticated %}
+          <li class="nav-item"><a class="nav-link {% if url_name == 'dashboard' %}active{% endif %}" href="{% url 'subscriptions:dashboard' %}"><i class="bi bi-calculator"></i> Анализ</a></li>
+          <li class="nav-item"><a class="nav-link {% if url_name == 'subscription_list' %}active{% endif %}" href="{% url 'subscriptions:subscription_list' %}"><i class="bi bi-collection"></i> Подписки</a></li>
+          <li class="nav-item"><a class="nav-link {% if url_name == 'report_list' or url_name == 'report_detail' %}active{% endif %}" href="{% url 'subscriptions:report_list' %}"><i class="bi bi-journal-text"></i> Отчёты</a></li>
+        {% endif %}
+        <li class="nav-item"><a class="nav-link {% if url_name == 'rates' %}active{% endif %}" href="{% url 'subscriptions:rates' %}"><i class="bi bi-currency-exchange"></i> Курсы ЦБ</a></li>
+      </ul>
+      {% endwith %}
+      <div class="d-flex align-items-center gap-2">
+        {% if user.is_authenticated %}
+          <span class="navbar-text text-light small"><i class="bi bi-person-circle"></i> {{ user.username }}</span>
+          {% if user.is_staff %}<a class="btn btn-sm btn-outline-light" href="{% url 'admin:index' %}">Админка</a>{% endif %}
+          <form method="post" action="{% url 'logout' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-warning">Выйти</button>
+          </form>
+        {% else %}
+          <a class="btn btn-sm btn-outline-light" href="{% url 'login' %}">Войти</a>
+          <a class="btn btn-sm btn-warning" href="{% url 'subscriptions:register' %}">Регистрация</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main id="main" class="container py-4 flex-grow-1">
+  {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+    </div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="border-top py-3 bg-white">
+  <div class="container small text-muted d-flex flex-wrap justify-content-between gap-2">
+    <span>SubScope — анализ и оптимизация подписок</span>
+    <span>Курсы валют: <a href="https://www.cbr.ru/" target="_blank" rel="noopener">Банк России</a></span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

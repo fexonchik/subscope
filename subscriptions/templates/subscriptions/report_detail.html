@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Отчёт #{{ report.pk }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0">Отчёт #{{ report.pk }}</h1>
+    <div class="text-muted small">
+      {{ report.created_at|date:"d.m.Y H:i" }} · горизонт: {{ horizon_label }} · валюта: {{ report.get_target_currency_display }}
+    </div>
+  </div>
+  <a href="{% url 'subscriptions:dashboard' %}" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Новый расчёт</a>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3 small">
+  <span class="badge text-bg-light border">Курсы ЦБ на {{ report.rates_date|date:"d.m.Y"|default:"—" }} ({{ report.get_rates_source_display }})</span>
+  <span class="badge text-bg-light border">Подписок в анализе: {{ report.subscriptions_count }}</span>
+  {% for category in report.excluded_categories.all %}
+    <span class="badge text-bg-secondary">исключено: {{ category.name }}</span>
+  {% endfor %}
+  {% for category in report.priority_categories.all %}
+    <span class="badge text-bg-info">приоритет: {{ category.name }}</span>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Траты сейчас / {{ horizon_label }}</div>
+      <div class="fs-4 fw-bold">{{ totals.before|floatformat:2 }} {{ report.target_currency }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Лимит / {{ horizon_label }}</div>
+      <div class="fs-4 fw-bold">{{ totals.limit|floatformat:2 }} {{ report.target_currency }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Перерасход</div>
+      <div class="fs-4 fw-bold {% if totals.within_budget %}text-success{% else %}text-danger{% endif %}">{{ totals.overspend|floatformat:2 }} {{ report.target_currency }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">После оптимизации</div>
+      <div class="fs-4 fw-bold text-primary">{{ totals.after|floatformat:2 }} {{ report.target_currency }}</div>
+      <div class="small text-success">экономия {{ totals.savings|floatformat:2 }} ({{ totals.savings_percent|floatformat:1 }}%)</div>
+    </div></div>
+  </div>
+</div>
+
+{% if not report.subscriptions_count %}
+  <div class="alert alert-info">Нет активных подписок для анализа (проверьте исключённые категории).</div>
+{% elif totals.within_budget %}
+  <div class="alert alert-success"><i class="bi bi-check-circle"></i> Траты укладываются в бюджет — ничего отключать не нужно.</div>
+{% elif not report.limit_reachable %}
+  <div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle"></i> Лимит недостижим даже после всех доступных мер: не хватает
+    {{ totals.remaining_overspend|floatformat:2 }} {{ report.target_currency }}. Снимите приоритет с категорий или увеличьте лимит.
+  </div>
+{% endif %}
+
+{% if categories %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <h2 class="h5">Структура трат по категориям</h2>
+      <div class="chart-box"><canvas id="categoryChart" aria-label="Доли категорий" role="img"></canvas></div>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <h2 class="h5">Текущие траты vs после оптимизации</h2>
+      <div class="chart-box"><canvas id="compareChart" aria-label="Сравнение до и после" role="img"></canvas></div>
+    </div></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card border-0 shadow-sm"><div class="card-body">
+      <h2 class="h5 mb-3"><i class="bi bi-list-check"></i> Рекомендации</h2>
+      {% if recommendations %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead><tr><th>Подписка</th><th>Действие</th><th class="text-end">Экономия / {{ horizon_label }}</th><th class="d-none d-md-table-cell">Почему</th></tr></thead>
+          <tbody>
+            {% for item in recommendations %}
+              <tr>
+                <td class="fw-semibold">{{ item.subscription.name }}<div class="small text-muted">{{ item.subscription.category.name }}</div></td>
+                <td>
+                  {% if item.action == "cancel" %}
+                    <span class="badge text-bg-danger">{{ item.action_label }}</span>
+                  {% else %}
+                    <span class="badge text-bg-warning">{{ item.action_label }}</span>
+                  {% endif %}
+                </td>
+                <td class="text-end text-nowrap text-success fw-semibold">{{ item.saving|floatformat:2 }} {{ report.target_currency }}</td>
+                <td class="small d-none d-md-table-cell">{{ item.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-muted mb-0">Рекомендаций нет.</p>
+      {% endif %}
+    </div></div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card border-0 shadow-sm"><div class="card-body">
+      <h2 class="h5 mb-3"><i class="bi bi-grid"></i> По категориям</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>Категория</th><th class="text-end">Доля</th><th class="text-end">Сейчас</th><th class="text-end">После</th></tr></thead>
+          <tbody>
+            {% for item in categories %}
+              <tr>
+                <td><span class="category-dot" style="background-color: {{ item.color }}"></span>{{ item.name }} <span class="text-muted small">({{ item.count }})</span></td>
+                <td class="text-end">{{ item.share|floatformat:1 }}%</td>
+                <td class="text-end text-nowrap">{{ item.before|floatformat:2 }}</td>
+                <td class="text-end text-nowrap">{{ item.after|floatformat:2 }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-muted">Нет данных.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div></div>
+  </div>
+</div>
+{{ chart_data|json_script:"chart-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{% static 'subscriptions/js/report_charts.js' %}"></script>
+{% endblock %}

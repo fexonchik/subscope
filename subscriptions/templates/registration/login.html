@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-sm-10 col-md-6 col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Вход</h1>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "includes/form_fields.html" %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <button type="submit" class="btn btn-primary w-100">Войти</button>
+        </form>
+        <p class="small text-muted mt-3 mb-0">Нет аккаунта? <a href="{% url 'subscriptions:register' %}">Зарегистрируйтесь</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
