@@ -8,29 +8,29 @@
 
 <form method="get" class="card border-0 shadow-sm mb-3">
   <div class="card-body row g-2 align-items-end">
-    <div class="col-12 col-md-3">
+    <div class="col-12 col-lg-3">
       <label class="form-label small" for="{{ filter_form.q.id_for_label }}">{{ filter_form.q.label }}</label>
       {{ filter_form.q }}
     </div>
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md-3 col-lg-2">
       <label class="form-label small" for="{{ filter_form.category.id_for_label }}">{{ filter_form.category.label }}</label>
       {{ filter_form.category }}
     </div>
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md-3 col-lg-2">
       <label class="form-label small" for="{{ filter_form.currency.id_for_label }}">{{ filter_form.currency.label }}</label>
       {{ filter_form.currency }}
     </div>
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md-3 col-lg-2">
       <label class="form-label small" for="{{ filter_form.ordering.id_for_label }}">{{ filter_form.ordering.label }}</label>
       {{ filter_form.ordering }}
     </div>
-    <div class="col-6 col-md-1">
-      <div class="form-check mb-2">
+    <div class="col-auto">
+      <div class="form-check mb-2 me-2">
         {{ filter_form.only_active }}
-        <label class="form-check-label small" for="{{ filter_form.only_active.id_for_label }}">Активные</label>
+        <label class="form-check-label small text-nowrap" for="{{ filter_form.only_active.id_for_label }}">Активные</label>
       </div>
     </div>
-    <div class="col-12 col-md-2 d-flex gap-2">
+    <div class="col-12 col-lg-auto ms-lg-auto d-flex gap-2">
       <button class="btn btn-outline-primary flex-fill" type="submit"><i class="bi bi-funnel"></i> Найти</button>
       <a class="btn btn-outline-secondary" href="{% url 'subscriptions:subscription_list' %}" aria-label="Сбросить фильтр"><i class="bi bi-x-lg"></i></a>
     </div>
@@ -43,7 +43,7 @@
       <thead class="table-light">
         <tr>
           <th>Сервис</th><th>Категория</th><th class="text-end">Цена</th><th>Период</th>
-          <th class="text-center">Важность</th><th>Альтернатива</th><th>Статус</th><th></th>
+          <th class="text-center">Важность</th><th class="d-none d-lg-table-cell">Альтернатива</th><th>Статус</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -54,7 +54,7 @@
             <td class="text-end text-nowrap">{{ subscription.price|floatformat:2 }} {{ subscription.currency }}</td>
             <td>{{ subscription.get_billing_period_display }}</td>
             <td class="text-center"><span class="badge rounded-pill importance-{{ subscription.importance }}">{{ subscription.importance }}/5</span></td>
-            <td class="small">
+            <td class="small d-none d-lg-table-cell">
               {% if subscription.has_alternative %}{{ subscription.alternative_name }} — {{ subscription.alternative_price|floatformat:2 }} {{ subscription.currency }}{% else %}—{% endif %}
             </td>
             <td>{% if subscription.is_active %}<span class="badge text-bg-success">активна</span>{% else %}<span class="badge text-bg-secondary">пауза</span>{% endif %}</td>
