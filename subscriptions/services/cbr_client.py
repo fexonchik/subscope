@@ -117,9 +117,6 @@ class RateRepository:
             "char_code"
         )
 
-    def fetched_today(self):
-        return CurrencyRate.objects.filter(fetched_at__date=timezone.localdate()).exists()
-
     def latest_snapshot(self, source):
         rates = list(self.latest_queryset())
         return RatesSnapshot(
@@ -137,8 +134,9 @@ class RateService:
         self.repository = repository or RateRepository()
 
     def get_actual_rates(self):
-        if self.repository.fetched_today():
-            return self.repository.latest_snapshot(Source.DATABASE)
+        snapshot = self.repository.latest_snapshot(Source.DATABASE)
+        if snapshot.rate_date and snapshot.rate_date >= timezone.localdate():
+            return snapshot
         return self.refresh()
 
     def refresh(self):
