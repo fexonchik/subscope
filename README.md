@@ -22,7 +22,7 @@
 
 1. Клонируйте репозиторий и перейдите в папку проекта:
    ```bash
-   git clone https://github.com/your-username/subscope.git
+   git clone https://github.com/fexonchik/subscope.git
    cd subscope
    ```
 2. Создайте и активируйте виртуальное окружение:
